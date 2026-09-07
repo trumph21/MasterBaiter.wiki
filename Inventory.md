@@ -1,0 +1,82 @@
+# Inventory
+
+"Do you already own this?" has four different answers depending on where the
+item is, and three of the four places are not simply readable.
+
+## What `GetInventoryItemCount` covers
+
+```csharp
+InventoryManager.Instance()->GetInventoryItemCount(itemId)
+```
+
+Covers **bags, equipped items and the armoury chest**. It does *not* cover the
+saddlebag, and it does not cover retainers. Treating its answer as "everything
+you own" buys the saddlebag's contents a second time.
+
+## The saddlebag is only loaded while it is open
+
+`InventoryType.SaddleBag1/2` and `PremiumSaddleBag1/2` report `IsLoaded == false`
+until the player opens the saddlebag, **and again after they close it**.
+
+So there are three states, not two:
+
+| State | Meaning |
+|---|---|
+| Loaded, item present | you own this many |
+| Loaded, item absent | you own none — a real answer |
+| Not loaded | unknown, and **not** zero |
+
+Reading it live means the count falls back the moment the window closes. Keep
+the last reading, with the time it was taken, and say in the UI when it has
+never been taken at all.
+
+## Retainers: only the one you are talking to
+
+The game loads `InventoryType.RetainerPage1..7` for the **active** retainer
+only — `RetainerManager.Instance()->GetActiveRetainer()`. There is no way to ask
+about a retainer you are not standing in front of.
+
+The only honest approach is to write down what was seen while a retainer was
+open, keyed by `RetainerId`, together with the timestamp, and to show that age
+in the UI. A stock seen three days ago is a memory, not a reading.
+
+Write only when something changed, or the save file is rewritten every frame.
+
+### Retainers you cannot open
+
+`RetainerManager.Retainer.Available` is false for retainers left over after
+shrinking a subscription — the greyed-out rows in the retainer list. Counting
+them means a "go and check your retainers" reminder that can never be satisfied.
+Filter on the flag, not on names or on the class/job column.
+
+`GetRetainerCount()` returns 0 until the game has handed out the list, so 0 is
+"I do not know how many" rather than "you have none".
+
+## Free space is not just empty slots
+
+Bait stacks to 999. A slot holding 700 Mayfly still takes another 299, so free
+space is:
+
+```
+empty slots × stack size  +  Σ (stack size − quantity) over partial stacks of that item
+```
+
+Count only `Inventory1..4`. A purchase never lands in the armoury, the saddlebag
+or a retainer.
+
+A container that is not loaded should be **skipped, not treated as full** —
+better to attempt a purchase that may fail than to refuse one that would have
+worked.
+
+## Counting elsewhere changes what "target" means
+
+Once the saddlebag and retainers count towards a target of 300, "buy up to 300"
+is wrong: those items cannot be bought into the bag. A run has to buy the
+**missing amount** on top of what is in the bag:
+
+```
+target for the purchase loop = current bag count + missing
+```
+
+Getting this wrong buys the entire off-bag stock a second time — the exact bug
+the feature was meant to prevent.
