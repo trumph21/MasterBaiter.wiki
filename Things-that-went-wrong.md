@@ -136,3 +136,85 @@ Two related tooltip bugs, the same shape:
 
 **Lesson:** off, empty and unknown are three states. Code that folds them into
 two says the wrong thing in at least one case.
+
+## Two disconnects in one night
+
+Moving items introduced a failure mode the plugin did not have before. Until
+then everything could only fail by doing nothing: a purchase that was refused,
+a trip that stalled. An item move can fail by doing the wrong thing — or by
+being refused so often that the server drops the connection.
+
+**First disconnect.** Twenty-seven stacks queued into a saddlebag that had one
+free slot. Twenty-six refusals in seven seconds, four packets a second, and the
+connection went. The code did not notice that nothing was moving.
+
+Three fixes came out of it: count the free slots before queueing, stop after
+three consecutive refusals, and slow moves to 1200 ms — deliberately not scaled
+by the user's speed setting, because turning the speed up should not move a
+limit that came out of an incident.
+
+**Second disconnect, same night.** The queue was still 27 long. The free-slot
+count had read the containers of a **closed** saddlebag, which report
+`IsLoaded == true` and hand out empty slots. Seventy empty slots looked like
+seventy free ones.
+
+The window, not the container, is the question — and `AgentId.InventoryBuddy`
+with `Show()` does not open it; `UIModule.ExecuteMainCommand(77)` does.
+
+**And once more, one layer down.** With the window open the count was still
+wrong: the premium saddlebag reports two containers with seventy empty slots
+whether the account has it or not. `PlayerState.HasPremiumSaddlebag` decides
+which halves are real.
+
+Three times the same shape of mistake, each a level deeper:
+
+| Read as | Actually |
+|---|---|
+| empty slot | closed window |
+| empty slot | container that does not exist |
+| zero balance | currency not readable here |
+
+**Lesson:** absence of data is not data — and the plugin now says so in three
+different places because it was learned three separate times.
+
+## A currency you can only read in one zone
+
+Cosmocredits read as zero everywhere except inside Cosmic Exploration. The
+route planner concluded the player was broke and dropped every Cosmic stop —
+silently, because a vendor you cannot pay is simply not a stop.
+
+The fix is the saddlebag's fix again: remember what was seen, believe a reading
+above zero immediately, and do not believe a zero when more was seen before.
+Purchases subtract what they cost, which is the one moment a change to the
+balance is certain.
+
+## The button that hid instead of explaining
+
+The first version of "fetch from the saddlebag" only appeared when it had
+something to do. It never appeared, and there was no way to tell whether
+nothing was there or something was broken.
+
+A disabled button with the reason in its tooltip is better than an absent one —
+and the tooltip needs `ImGuiHoveredFlags.AllowWhenDisabled`, or it stays hidden
+exactly when there is something to explain.
+
+## "Have" that you cannot fish with
+
+Counting the saddlebag and retainers towards the stock was right for buying and
+wrong for everything else. 504 Red Maggots with a retainer read as a full
+supply while the bag held none, and the fetch button had nothing to do because
+`Missing` was zero.
+
+One number was doing two jobs. There are two columns now, `Total` and `Bag`,
+and the fetch works from the bag shortfall.
+
+## Fixing the wrong end of "it does not open"
+
+When the second retainer would not open, the first fix was patience — retry the
+selection after three seconds instead of waiting out a twenty-second deadline.
+That was a reasonable guess and it was wrong: three retries changed nothing,
+because the parameter itself was wrong.
+
+**Retrying is the right answer to a swallowed message and the wrong answer to a
+wrong message.** Telling them apart takes one look at whether *anything*
+changed.

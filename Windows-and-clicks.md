@@ -83,3 +83,60 @@ before the request.
 
 `Draw` runs per frame, and a helper that looks like a getter may not be one. See
 [Things that went wrong](Things-that-went-wrong#the-crash).
+
+## The retainer list, and what one measurement is worth
+
+Opening a retainer from the summoning-bell list took five measurements and
+three wrong theories. The sequence is worth keeping because every wrong step
+looked reasonable at the time.
+
+1. A recording showed `RetainerList ListItemClick param 1` when the **first**
+   retainer was clicked. Conclusion drawn: `param = row + 1`.
+2. Firing `param 0` opened **Sort Retainers**. That fitted the theory and
+   strengthened it.
+3. `param 2` did not open the second retainer. Three retries, nothing.
+4. A second recording, this time clicking the **second** retainer: again
+   `param 1`. The parameter was never the row.
+5. Through the callback instead: `0` nothing, `1` sort, `2` the first
+   retainer, `3` and `4` nothing.
+
+If 2 were the first row, 3 would be the second. It is not a row index at all —
+it is a **command**: 1 sorts, 2 opens the selected retainer. The mouse event
+clicks whatever is highlighted, and highlighting is done by a cursor a plugin
+does not have.
+
+The answer is two values, not one:
+
+```csharp
+values[0].SetInt(2);      // open the selected retainer
+values[1].SetInt(index);  // which row
+addon->FireCallback(2, values, false);
+```
+
+**A single measurement is not a rule.** Step 2 is the dangerous one: a
+coincidence that agrees with a wrong theory is worse than no evidence, because
+it stops the search.
+
+## A recording shows what it sees, not what exists
+
+The same chain taught the opposite lesson too. The first recording of a
+retainer visit showed `RetainerList` → `Talk` → inventory, with no
+`SelectString` in between, so the option menu looked as if it did not exist.
+
+It does exist — twelve lines from "Entrust or withdraw items" to "Quit". It
+simply does not announce itself through `PreReceiveEvent`.
+
+Two practical consequences:
+
+* Record **wide** and filter afterwards. The first attempt allowed only
+  `MouseClick` and `ButtonClick` through and caught exactly one event out of
+  the whole chain. Excluding `MouseMove`, `MouseOver`, `RollOver`, `Focus` and
+  `Timer` is enough; everything else is worth seeing.
+* An absent event is not an absent window. Check the game.
+
+## Choosing a menu line by text, not by number
+
+The retainer menu is a different length per retainer: "Reset retainer class"
+is not always there, "View venture report" only during a venture. Selecting
+line 11 is a bet. Search the text — `withdraw items`, `Quit` — and fail loudly
+with the full list of what *was* there when nothing matches.

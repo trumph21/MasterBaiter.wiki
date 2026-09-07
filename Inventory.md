@@ -80,3 +80,54 @@ target for the purchase loop = current bag count + missing
 
 Getting this wrong buys the entire off-bag stock a second time — the exact bug
 the feature was meant to prevent.
+
+## Moving items
+
+`InventoryManager.MoveItemSlot(srcContainer, srcSlot, dstContainer, dstSlot, …)`
+moves a **whole stack**. There is no split: `SplitItemSlot` does not exist in
+the bindings, so an amount cannot be moved, only a slot.
+
+That single constraint shapes every rule around it:
+
+* A stack larger than the gap you are filling stays where it is — **unless the
+  bag holds none at all**, where "too many" beats "none to fish with".
+* Putting something away is only possible when a whole stack is surplus. One
+  stack of 504 against a target of 300 cannot be split, so it stays.
+
+### The window must be open, and open is not what you think
+
+The container reports `IsLoaded == true` for a **closed** saddlebag, and hands
+out empty slots. Seventy empty slots then look like seventy free ones. Every
+move fired at them is refused by the server.
+
+Ask the addon, not the container: `InventoryBuddy` for the saddlebag,
+`InventoryRetainer` / `InventoryRetainerLarge` for a retainer, and check
+`IsVisible` and `IsReady`.
+
+The saddlebag can be opened from code — `UIModule.ExecuteMainCommand(77)`,
+"Chocobo Saddlebag" in the `MainCommand` sheet. `AgentId.InventoryBuddy` with
+`Show()` does nothing. A retainer cannot be opened this way at all; that needs
+the whole summoning-bell chain.
+
+### Count the room before queueing anything
+
+Twenty-seven moves into a saddlebag with one free slot are twenty-six
+refusals — and a burst of refused moves is what a disconnect is made of. Count
+free destination slots first and cut the queue to fit.
+
+Count only the halves the character actually has: **without a subscription the
+premium saddlebag still reports two containers with seventy empty slots**.
+`PlayerState.HasPremiumSaddlebag` says whether they are real.
+
+### Pace it, and stop when refused
+
+Numbers that came out of two disconnects, not out of taste:
+
+| | |
+|---|---|
+| Between moves | 1200 ms, and *not* scaled by a user speed setting |
+| Consecutive refusals before stopping | 3 |
+
+A move that is accepted and not carried out looks exactly like one that
+worked, so verify by counting: the bag must rise when fetching and fall when
+stowing. The return value alone is not evidence.
