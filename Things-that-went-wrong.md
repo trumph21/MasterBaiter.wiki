@@ -275,3 +275,48 @@ bought.
 **Lesson:** three of these notes are about reading *nothing* and believing it.
 This one is about reading *something* during a handover. Both are answered the
 same way — ask the window, not the structure behind it.
+
+## The comment that was right and the code that was not
+
+Twice in one day, the same shape turned up in unrelated files.
+
+Route planning carried this, written down in 0.4.3:
+
+> An unknown currency counts as unlimited: not knowing must not exclude a
+> vendor.
+
+and asked `Wallet.Balance(currency) ?? int.MaxValue`. `Balance` ended with
+`Remembered(id) ?? 0`. For every currency whose name resolves — which is all of
+them — the answer was zero, never null, and the fallback never fired. The
+Cosmocredit fix was therefore half a fix: a balance once remembered survived a
+zero reading, a balance never seen still became one. A fresh install lost every
+Cosmic stop, silently, which is the same failure that fix was written for.
+
+The retainer run had it too: `Blocker()` said in a comment that the saddlebag
+alone is reason enough to set off, and `Start()` refused exactly that case four
+lines below.
+
+**Lesson:** a comment describing a rule is a claim about code somewhere else,
+and nothing keeps the two together. Both of these were found by *reading for
+that shape* — a stated rule, then the function it depends on — and neither would
+have been caught by a test of what the code does, because each half was
+self-consistent.
+
+Where the rule matters enough, put it in a class with no game access and test
+it. `Purse` and `StashPlan` exist for that reason; `Wallet` does not, and that
+is where this one hid.
+
+## The tooltip that was never displayed
+
+Two `ImGui.SetTooltip` calls on the same widget are not an error. The second
+wins, silently, and the first is dead code that reads as live.
+
+It happened three times: the Bag column's explanation of its own amber number,
+overwritten by the stock breakdown; "Leave retainer" showing the text written
+for "Open retainer"; and a whole family of tooltips attached to disabled buttons
+without `ImGuiHoveredFlags.AllowWhenDisabled`, which hides them in exactly the
+state that needs explaining.
+
+**Lesson:** the compiler cannot see this and neither can a glance. A short
+script over the tree — two `IsItemHovered` with no ImGui item between them —
+finds all of them in a second, and is worth keeping.
