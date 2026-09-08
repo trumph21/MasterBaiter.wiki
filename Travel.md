@@ -64,6 +64,34 @@ Detect arrival by capturing the territory **at the planet window**, not at the
 start of the trip: a territory captured before the teleport makes the very next
 zone change look like arrival.
 
+## Flying arrives above the NPC, not at it
+
+`PathfindAndMoveCloseTo(dest, fly: true, range)` flies to within `range` and
+stops there — **in the air**. The distance is right, the height is not, and from
+up there nobody can be interacted with.
+
+What this looks like in a log is not a flight problem at all:
+
+```
+Walked to Junkmonger in 42,4 s.
+Talked to Junkmonger at 3,5 distance.
+No window opened at Junkmonger, talking again.     ← six times
+Junkmonger no window opened, trying approach 1 of 6.
+```
+
+Every diagnostic says the character is standing next to the vendor, so the
+recovery that fires is "try another spot on the ground" — which mid-air changes
+nothing. It cost eighty seconds and only ended when the player landed by hand.
+
+**Dismount is `GeneralAction 23`**, in the same sheet as Mount Roulette (9) and
+Flying Mount Roulette (24). Land before interacting, and give the fall a moment:
+dismounting in the air drops the character, and interacting during the fall
+fails the same way.
+
+Only land when actually airborne — `ConditionFlag.InFlight`. A **mounted**
+character on the ground can talk to vendors, so dismounting every time costs a
+second at every stop for nothing.
+
 ## Talk dialogues
 
 NPC greeting boxes need to be clicked through, and re-interacting while one is

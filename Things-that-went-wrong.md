@@ -218,3 +218,60 @@ because the parameter itself was wrong.
 **Retrying is the right answer to a swallowed message and the wrong answer to a
 wrong message.** Telling them apart takes one look at whether *anything*
 changed.
+
+## The vendor who would not talk was eight yalms up
+
+Flying to a vendor ended with six "talked, no window opened" and five approach
+retries. Every number in the log said the character was standing 3.5 yalms from
+the NPC, which is exactly where it wanted to be.
+
+It was 3.5 yalms **horizontally**. vnavmesh had flown there and stopped in the
+air, and the recovery for "cannot reach this NPC" is to try another spot on the
+ground — which mid-air is the same spot again. The shop opened eighty seconds
+later because the player landed by hand.
+
+**Lesson:** a distance is not a position. The diagnostic that said "3,5
+distance" was true and useless, and it read as evidence that the problem lay
+somewhere else entirely. See [Travel](Travel#flying-arrives-above-the-npc-not-at-it).
+
+## The run that refused to start
+
+"Sort Bait Storage" did nothing. The log had one line: `No retainer can be
+opened.`
+
+Two places disagreed about the same case. `Blocker()` said, in a comment, that
+the saddlebag alone is reason enough to set off — it needs neither bell nor
+retainer — and left the button enabled. `Start()` failed the whole run four
+lines later when no retainer was listed, saddlebag included.
+
+Underneath sat the usual mistake: before the first bell of a session
+`GetRetainerCount()` returns 0 for everyone. The plugin read "no retainers" from
+"I have not been told yet".
+
+**Lesson:** when a guard and the operation it guards are written at different
+times, they drift. The case a comment describes as *supported* is worth an
+actual test — this one was the exact case that failed.
+
+There was a second copy of the same contradiction in the same function: a
+message reading *"no bell known, so only the saddlebag is sorted"* was returned
+as a **blocker**, which greyed out the button that would have sorted the
+saddlebag. A caveat and a refusal are different things and should not share a
+return value.
+
+## The retainer credited with someone else's bait
+
+27 bait types were written under a retainer who holds none, 4 ms after their row
+was selected. The next read, 474 ms later, corrected it.
+
+This is not "absence of data" — the data was present, loaded and wrong. The
+active retainer had already switched; the bags had not. Nothing in the
+container's own state says which retainer it belongs to.
+
+It self-corrected only because the run was slow. Correctness that depends on
+being slow is not correctness, and this one would have failed silently: an
+inflated stock makes `Missing` too small, and bait that is missing is then never
+bought.
+
+**Lesson:** three of these notes are about reading *nothing* and believing it.
+This one is about reading *something* during a handover. Both are answered the
+same way — ask the window, not the structure behind it.

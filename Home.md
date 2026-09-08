@@ -28,3 +28,9 @@ who thinks it looks redundant.
 missing price is not a free item, and a silent purchase is not a completed one.
 Nearly every bug in this plugin's history was some version of treating "I do not
 know" as "zero".
+
+Its twin, learned later and the harder of the two: **data present is not data
+about what you asked.** While the game hands over from one retainer to the next,
+the new name sits above the old bag, and every flag involved says "loaded". Both
+are answered the same way — ask the window that is open, not the structure
+behind it.

@@ -42,6 +42,30 @@ in the UI. A stock seen three days ago is a memory, not a reading.
 
 Write only when something changed, or the save file is rewritten every frame.
 
+#### The active retainer changes before their bags do
+
+Selecting a row switches `GetActiveRetainer()` **immediately**. Their pages load
+a second or two later. In between the game answers with the **new name over the
+old bag**:
+
+```
+21:40:20.607  Retainer list: open row 1
+21:40:20.611  Noted 27 tracked bait type(s) with Notacloneofmeone   ← 4 ms later
+21:40:21.085  Noted 0 tracked bait type(s) with Notacloneofmeone
+```
+
+Those 27 belonged to the retainer before. It corrected itself after 474 ms
+because that run was slow enough to read again — a faster one would have left a
+stranger's stock in the save file permanently.
+
+`IsLoaded` does not catch this: the pages *are* loaded, they are just the wrong
+retainer's. Gate on the **inventory addon** being open and ready, the same
+evidence used for moving items. The name is trustworthy; the pairing of name and
+bag is not.
+
+Stock written too high is worse than stock written too low: it makes `Missing`
+too small, and then what is missing is never bought.
+
 ### Retainers you cannot open
 
 `RetainerManager.Retainer.Available` is false for retainers left over after
@@ -50,7 +74,11 @@ them means a "go and check your retainers" reminder that can never be satisfied.
 Filter on the flag, not on names or on the class/job column.
 
 `GetRetainerCount()` returns 0 until the game has handed out the list, so 0 is
-"I do not know how many" rather than "you have none".
+"I do not know how many" rather than "you have none". Before the first summoning
+bell of a session that is *always* the answer, whether the character has eight
+retainers or none — which makes it a bad thing to branch on. Read the count once
+the retainer list is open; that is the first moment it means anything, and by
+then you are standing at the bell anyway.
 
 ## Free space is not just empty slots
 
