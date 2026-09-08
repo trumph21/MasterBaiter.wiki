@@ -103,3 +103,53 @@ Every failure in travel looks identical from the outside: the character stands
 still. Log the route state on every transition, log why a teleport was refused,
 log which aethernet shard was picked, and run a watchdog (2 minutes) that gives
 up loudly instead of hanging quietly.
+
+## A zone change is not an arrival
+
+`ClientState.TerritoryType` changes before the game puts the character down.
+For a moment afterwards `LocalPlayer.Position` is still `Vector3.Zero` — the map
+origin, not a place anyone is standing.
+
+Pathfinding in that window produces a route from the origin, and the character
+then walks that stranger's route from wherever he really is. Read from a log,
+216 ms after the territory change:
+
+```
+Territory: 956 -> 1185
+Kicking off pathfind from <0. 0. 0> to <-9,05. -0,97. 86,75>
+... ten seconds of walking into the aetheryte ...
+Goplu stuck on the way, trying approach 1 of 6.
+```
+
+Wait for a position that is not the origin, and for `BetweenAreas` to clear,
+before asking for a path. A second of waiting costs less than a route from the
+wrong beginning — and this affects every teleport, so it is easy to mistake for
+a quirk of the navmesh.
+
+## A measured height beats a guessed one
+
+A shipped vendor table can carry a flag like "this height is approximate", and
+the obvious response is to ask vnavmesh for the floor near that spot. Do that
+only when there is nothing better.
+
+The flag describes the **table entry**, not the reading. When the NPC is in the
+object table, its position is measured, and replacing that height with a floor
+search trades an answer for a guess. In a zone built on several levels the
+search finds the wrong deck: the character walked to a point nine units below
+the vendor and reported `12,9 away, too far to interact` six times before the
+stop was dropped. A vertical gap is fatal — interaction range is about six, and
+the height alone exceeded it.
+
+## Retry somewhere else, not somewhere computed
+
+Approach spots around an NPC were placed by angle: `attempt - 1` of six, times
+tau, offset from a centre. Sound, until the centre changed between attempts —
+the live position when the NPC was in range, the stored one when it was not.
+Attempts 4, 5 and 6 came out at attempt 1's exact coordinates, where the
+character was already standing. vnavmesh reported arrival in under a second, the
+interaction failed at the same distance as before, and the retry budget was
+spent without a single new place tried.
+
+Remember the spots already walked to and skip any new one within a couple of
+yalms of them. **A retry that does the same thing is not a retry** — the same
+rule as the retainer that would not open, one layer down.
