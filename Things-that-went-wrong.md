@@ -320,3 +320,52 @@ state that needs explaining.
 **Lesson:** the compiler cannot see this and neither can a glance. A short
 script over the tree — two `IsItemHovered` with no ImGui item between them —
 finds all of them in a second, and is worth keeping.
+
+## Four days of reading the wrong folder
+
+The path to GatherBuddy's gather lists was written into the source:
+
+```
+%APPDATA%\XIVLauncher\pluginConfigs\GatherBuddyReborn\auto_gather_lists.json
+```
+
+Dalamud files a plugin's settings under its **internal name**, and the build in
+use was a personal fork called `NoriBuddy`. Its lists lived in a different
+folder. The old one was still there, still readable, four days stale.
+
+Nothing failed. No exception, no missing file, no empty result — the bait
+planning simply worked from a snapshot of a list the player had since changed.
+It was found only because a *write* to that folder produced no visible effect,
+and chasing that led back to the read.
+
+This is the twin of "absence of data is not data" one step along: not reading
+nothing and calling it zero, but reading **something plausible that answers a
+different question**. The first kind announces itself with a zero somewhere odd.
+This kind announces nothing at all.
+
+**Fix by fingerprint, not by name.** A plugin that keeps gather lists has both
+`auto_gather_lists.json` and `gather_groups.json` in its config directory;
+`IDalamudPluginInterface.InstalledPlugins` gives internal name and `IsLoaded`
+for each. Search for the *loaded* one with those files. A name is what somebody
+chose to call it, which is not a property you can check.
+
+**And show it.** The resolved path is in the log at startup and named in the
+settings window, with leftover folders marked "not loaded". A silent assumption
+that had been visible anywhere would not have survived four days.
+
+## Three ways to reload another plugin, all shut
+
+Wanting a plugin to notice a file we changed, all of these were checked rather
+than assumed:
+
+* **Its IPC.** GatherBuddy exposes six endpoints — version, identify, three
+  auto-gather toggles, a status string. None touches lists.
+* **Its commands.** Thirteen of them. None reloads configuration.
+* **Dalamud.** `Disable`/`Enable`/`LoadPlugin` appear as strings in
+  `Dalamud.dll`, but they belong to the internal plugin manager;
+  `IExposedPlugin` has none of them. Checked against the compiler, because a
+  string in an assembly is not an API.
+
+So a plugin cannot make another reload, by design. Writing another plugin's
+config file means the user must reload it, and that has to be said plainly in
+the interface rather than hoped for.
