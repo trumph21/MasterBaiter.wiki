@@ -106,9 +106,13 @@ up loudly instead of hanging quietly.
 
 ## A zone change is not an arrival
 
-`ClientState.TerritoryType` changes before the game puts the character down.
-For a moment afterwards `LocalPlayer.Position` is still `Vector3.Zero` — the map
-origin, not a place anyone is standing.
+`ClientState.TerritoryType` changes before the character exists to be asked
+where it is. For a moment afterwards `LocalPlayer` is null — and
+`SimpleMove.PathfindAndMoveCloseTo` pathfinds from
+`LocalPlayer?.Position ?? default`, so the start becomes the map origin. (This
+paragraph first said the position "had not settled yet"; that was a guess from
+the outside, and reading the source replaced it. The guard is the same either
+way — require a player and a position that is not the origin.)
 
 Pathfinding in that window produces a route from the origin, and the character
 then walks that stranger's route from wherever he really is. Read from a log,
