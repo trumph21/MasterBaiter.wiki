@@ -153,3 +153,41 @@ spent without a single new place tried.
 Remember the spots already walked to and skip any new one within a couple of
 yalms of them. **A retry that does the same thing is not a retry** — the same
 rule as the retainer that would not open, one layer down.
+
+## Read vnavmesh's source, not its behaviour
+
+Three things that cost time here are plain in the source and invisible from
+outside. Worth reading `AsyncMoveRequest.cs`, `Movement/FollowPath.cs` and
+`NavmeshQuery.cs` before inferring anything from what the character does.
+
+**`Path.IsRunning` false does not mean arrived.** `FollowPath.OnNavmeshChanged`
+calls `Waypoints.Clear()`, and `IsRunning` is just `Waypoints.Count > 0`. The
+navmesh reloads right after every zone change, so a path started too early is
+silently thrown away and reads as a completed walk. It also clears on user
+input (`CancelMoveOnUserInput`) and on the plugin's own stuck handling
+(`StopOnStuck`, off by default). **Judge arrival by distance to the point you
+asked for**, never by the path ending.
+
+**`FindPointOnFloor` is not a height tolerance.** Its signature reads
+`(point, halfExtentXZ, allowUnreachable)` — the float is horizontal. Vertically
+it searches `2048` and returns the highest ground *below* the point. Under a
+multi-level city that is the deck downstairs. When you want "put this near the
+mesh", `Query.Mesh.NearestPointReachable(p, halfExtentXZ, halfExtentY)` takes a
+bounded box in both directions and filters to polygons the flood fill says are
+connected.
+
+**Pathfinding starts from `LocalPlayer?.Position ?? default`.** A null player
+gives a path from the map origin, which the character then walks from wherever
+it really is. `from <0. 0. 0>` in vnavmesh's log is that, not a position that
+has not settled.
+
+Useful neighbours while you are in there: `Query.Mesh.IsPointOnMesh(p,
+halfExtentY, allowUnreachable)` validates a spot before you walk to it, and
+`Path.NumWaypoints` tells you whether the path is plausible — a two-waypoint
+path across a city is not.
+
+One asymmetry to know if you consider `Nav.Pathfind` + `Path.MoveTo` instead of
+`SimpleMove.PathfindAndMoveCloseTo`: the `range` argument of the latter becomes
+`FollowPath.DestinationTolerance`, which stops the walk once you are within it
+of the last waypoint. `Path.MoveTo` takes no such argument, so that behaviour is
+lost and has to be rebuilt.
